@@ -9,9 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Checked, allocation-retaining CPU, pinned CPU and GPU input ranges through
-  `RamBuffer::slice`, `PinnedRamBuffer::slice` and `GpuBuffer::slice`, including
-  mixed host/GPU input composition without CUDA calls.
+- Generic `BufferSlice<B>` with a sealed `SliceSource` bound for checked, allocation-retaining
+  CPU, pinned CPU and GPU BLS input ranges. Supports all standard range bounds, checked
+  bound arithmetic, byte lengths, read-only host access and GPU device IDs.
+  `RamBuffer::slice`, `PinnedRamBuffer::slice` and `GpuBuffer::slice` remain convenience
+  wrappers, including mixed host/GPU input composition without CUDA calls.
 
 ## [0.4.0] - 2026-11-16
 

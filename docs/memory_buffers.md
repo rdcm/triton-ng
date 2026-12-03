@@ -103,15 +103,26 @@ the `Arc` is shared until the release, and becomes unique again only after it.
 
 ## Input ranges
 
-`RamBuffer::slice`, `PinnedRamBuffer::slice` and `GpuBuffer::slice` borrow a
-checked byte range from an `Arc` of the corresponding buffer without a copy.
-They return `RamBufferSlice`, `PinnedRamBufferSlice` and `GpuBufferSlice`,
-respectively. Each slice owns another reference to the allocation;
-Triton keeps it until request release. The allocation cannot be turned back into
+`BufferSlice<B>` shares ownership of a checked byte range of a CPU, pinned CPU or
+GPU allocation without a copy. Its sealed `SliceSource` bound accepts only initialized
+`RamBuffer`, `PinnedRamBuffer` and `GpuBuffer` sources. Construct a range explicitly with
+`BufferSlice::new(Arc::clone(&buffer), range)`, or use the convenience methods
+`RamBuffer::slice`, `PinnedRamBuffer::slice` and `GpuBuffer::slice`, which clone the `Arc`.
+Their return types `RamBufferSlice`, `PinnedRamBufferSlice` and `GpuBufferSlice` are aliases
+of the corresponding `BufferSlice<B>`.
+
+The SDK's `InferenceRequest` retains the slice until Triton releases the request;
+Triton itself only holds the input pointer. The allocation cannot be turned back into
 an output buffer through `Arc::try_unwrap` while a slice still refers to it.
 For CPU and pinned buffers, `Arc::get_mut` also prevents mutation while shared.
-The slice preserves the source memory type and device ID.
-Reversed and out-of-bounds ranges fail, including an empty range past the end.
+The slice preserves the source memory type and device ID. All slices expose `len()` and
+`is_empty()`; GPU slices also expose `device_id()`. CPU and pinned slices dereference to
+read-only `[u8]` so their contents can be inspected without surrendering the slice.
+
+Any `RangeBounds<usize>` is accepted, including `..`, `..n`, `n..` and `a..=b`.
+Reversed ranges and out-of-bounds ranges produce distinct errors. An empty range at the
+end is valid, an empty range past the end is not. Inclusive/exclusive bound arithmetic is
+checked: `..=usize::MAX` returns an error instead of overflowing.
 Offsets and lengths are bytes; align them to the tensor element size.
 
 CPU and pinned ranges are attached in the same way:
