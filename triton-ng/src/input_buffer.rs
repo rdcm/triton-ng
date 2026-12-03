@@ -2,8 +2,9 @@ use crate::{CPU, GpuBuffer, PinnedRamBuffer, RamBuffer, RawBuffer, Sealed};
 use std::sync::Arc;
 
 /// Data of a BLS input: `Vec<u8>`, [`RamBuffer`], [`PinnedRamBuffer`],
-/// [`GpuBuffer`], an input of the request being answered
-/// ([`crate::SharedInput`]), or an `Arc` of any of them to keep using the
+/// [`GpuBuffer`], their retained ranges ([`crate::RamBufferSlice`],
+/// [`crate::PinnedRamBufferSlice`], [`crate::GpuBufferSlice`]), an input of the request
+/// being answered ([`crate::SharedInput`]), or an `Arc` of any of them to keep using the
 /// buffer, for example in a cache, while Triton reads it.
 ///
 /// The request owns the buffer until Triton releases the request, which can

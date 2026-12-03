@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Generic `BufferSlice<B>` with a sealed `SliceSource` bound for checked, allocation-retaining
+  CPU, pinned CPU and GPU BLS input ranges. Supports all standard range bounds, checked
+  bound arithmetic, byte lengths, read-only host access and GPU device IDs.
+  `RamBuffer::slice`, `PinnedRamBuffer::slice` and `GpuBuffer::slice` remain convenience
+  wrappers, including mixed host/GPU input composition without CUDA calls.
+
 ## [0.4.0] - 2026-11-16
 
 Targets Triton 25.09 / backend API 1.19 and Rust 1.99. All four public crates use version 0.4.0.
