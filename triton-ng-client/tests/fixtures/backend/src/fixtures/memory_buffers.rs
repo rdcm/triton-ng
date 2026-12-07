@@ -99,7 +99,127 @@ pub(super) async fn digit_with_buffers(
             ctx.server().infer_async(inference).await?;
             Err("output written into a buffer of the wrong size".into())
         }
+        OutputMemory::RamSlice => {
+            let mut padded = ctx.memory().ram(image.len() + 2 * SLICE_PADDING)?;
+            pad_image(&mut padded, &image)?;
+            let slice = Arc::new(padded).into_slice(SLICE_PADDING..SLICE_PADDING + image.len())?;
+            digit_of_sliced_image(ctx, state, image, slice).await
+        }
+        OutputMemory::PinnedSlice => {
+            let mut padded = ctx.memory().pinned(image.len() + 2 * SLICE_PADDING)?;
+            pad_image(&mut padded, &image)?;
+            let slice = Arc::new(padded).into_slice(SLICE_PADDING..SLICE_PADDING + image.len())?;
+            digit_of_sliced_image(ctx, state, image, slice).await
+        }
+        OutputMemory::GpuSlices => {
+            let logits = gpu_logits(ctx, inference).await?;
+            let mut identity = identity_request(ctx, state)?;
+            identity.append_input_buffer(
+                IDENTITY_INPUT,
+                Arc::clone(&logits).into_slice(HALF_LOGITS..)?,
+            )?;
+            identity.append_input_buffer(
+                IDENTITY_INPUT,
+                Arc::clone(&logits).into_slice(..HALF_LOGITS)?,
+            )?;
+            drop(logits);
+            digit_if_identity_matches(ctx, state, identity, image, |host| {
+                let (first, second) = host.split_at_checked(HALF_LOGITS)?;
+                Some([second, first].concat())
+            })
+            .await
+        }
+        OutputMemory::GpuSliceWithHost => {
+            let logits = gpu_logits(ctx, inference).await?;
+            let mut identity = identity_request(ctx, state)?;
+            identity.append_input_buffer(
+                IDENTITY_INPUT,
+                Arc::clone(&logits).into_slice(..HALF_LOGITS)?,
+            )?;
+            identity.append_input_buffer(IDENTITY_INPUT, vec![0; LOGITS_BYTES - HALF_LOGITS])?;
+            drop(logits);
+            digit_if_identity_matches(ctx, state, identity, image, |host| {
+                let first = host.get(..HALF_LOGITS)?;
+                Some([first, &[0; LOGITS_BYTES - HALF_LOGITS]].concat())
+            })
+            .await
+        }
     }
+}
+
+/// Bytes before and after a sliced image, so the slice starts inside its allocation.
+const SLICE_PADDING: usize = 64;
+const HALF_LOGITS: usize = LOGITS_BYTES / 2;
+
+/// Fills the padding with 0xFF, a NaN in every fp32, so that an image read from
+/// the wrong offset gives different logits.
+fn pad_image(padded: &mut [u8], image: &[u8]) -> Result<(), Error> {
+    padded.fill(0xFF);
+    padded
+        .get_mut(SLICE_PADDING..SLICE_PADDING + image.len())
+        .ok_or("the image does not fit its padded buffer")?
+        .copy_from_slice(image);
+    Ok(())
+}
+
+async fn digit_of_sliced_image<B: SliceSource>(
+    ctx: &Context,
+    state: &State,
+    image: Vec<u8>,
+    slice: BufferSlice<B>,
+) -> Result<i32, Error> {
+    let mut inference = InferenceRequest::new(ctx.server(), &state.target_model, -1)?;
+    inference.add_input_with_buffer(IMAGE, DataType::Fp32, &IMAGE_SHAPE, slice)?;
+    inference.add_requested_output(LOGITS)?;
+    let sliced = ctx.server().infer_async(inference).await?;
+
+    let host = ctx
+        .server()
+        .infer_async(host_inference(ctx, state, image)?)
+        .await?;
+    if sliced.output(LOGITS)?.bytes()? != host.output(LOGITS)?.bytes()? {
+        return Err("the logits of the sliced image differ from the logits of the image".into());
+    }
+    argmax(&host.output(LOGITS)?.as_fp32_vec()?)
+}
+
+async fn gpu_logits(
+    ctx: &Context,
+    mut inference: InferenceRequest,
+) -> Result<Arc<GpuBuffer>, Error> {
+    inference
+        .add_requested_output_into(LOGITS, ctx.memory().gpu(ctx.device_id(), LOGITS_BYTES)?)?;
+    let mut result = ctx.server().infer_async(inference).await?;
+    Ok(Arc::new(result.take_gpu(LOGITS)?))
+}
+
+fn identity_request(ctx: &Context, state: &State) -> Result<InferenceRequest, Error> {
+    let mut identity = InferenceRequest::new(ctx.server(), &state.identity_model, -1)?;
+    identity.add_input(IDENTITY_INPUT, DataType::Fp32, &[1, 10])?;
+    identity.add_requested_output(IDENTITY_OUTPUT)?;
+    Ok(identity)
+}
+
+/// Runs `identity`, whose input is composed of slices, and compares its output
+/// with `expected` of the logits computed from a host copy of the image.
+async fn digit_if_identity_matches(
+    ctx: &Context,
+    state: &State,
+    identity: InferenceRequest,
+    image: Vec<u8>,
+    expected: impl FnOnce(&[u8]) -> Option<Vec<u8>>,
+) -> Result<i32, Error> {
+    let identity = ctx.server().infer_async(identity).await?;
+    let host = ctx
+        .server()
+        .infer_async(host_inference(ctx, state, image)?)
+        .await?;
+    let expected =
+        expected(host.output(LOGITS)?.bytes()?).ok_or("mnist returned too few logits")?;
+    if identity.output(IDENTITY_OUTPUT)?.bytes()? != expected.as_slice() {
+        return Err("the input composed of slices differs from the expected logits".into());
+    }
+    argmax(&host.output(LOGITS)?.as_fp32_vec()?)
 }
 
 pub(super) fn identity_of(

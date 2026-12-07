@@ -80,6 +80,9 @@ memory with undefined content cannot become a model input.
 | `RamBuffer` | CPU memory |
 | `PinnedRamBuffer` | pinned CPU memory |
 | `GpuBuffer` | GPU memory of its device |
+| `RamBufferSlice` | a retained byte range of a CPU buffer |
+| `PinnedRamBufferSlice` | a retained byte range of a pinned CPU buffer |
+| `GpuBufferSlice` | a retained byte range of a GPU buffer |
 | `SharedInput` | the memory the request keeps the input in, CPU or GPU |
 | `Arc<T>` of any of them | the memory of `T` |
 
@@ -97,6 +100,51 @@ somewhere else.
 The request owns the buffer until Triton releases the request, which can happen after the
 response has already arrived. Pass an `Arc` to keep using the buffer, for example in a cache:
 the `Arc` is shared until the release, and becomes unique again only after it.
+
+## Input ranges
+
+A `BufferSlice<B>` is a checked byte range of a `RamBuffer`, `PinnedRamBuffer` or `GpuBuffer`
+that shares ownership of the buffer: a BLS input without a copy. The sealed `SliceSource`
+bound admits only these three, the buffers with initialized content. `RamBufferSlice`,
+`PinnedRamBufferSlice` and `GpuBufferSlice` are aliases of `BufferSlice` for each of them.
+
+A slice takes an `Arc` of the buffer, and the code that makes it says so:
+`BufferSlice::new(Arc::clone(&buffer), range)`, or the same written after the buffer with the
+`IntoBufferSlice` trait, `Arc::clone(&buffer).into_slice(range)`. Both take any
+`RangeBounds<usize>`: `..`, `..n`, `n..`, `a..b`, `a..=b`. They fail with a `SliceError` that
+says why: `Reversed`, `OutOfBounds`, or `StartOverflow` / `EndOverflow` for a bound such as
+`..=usize::MAX`. An empty range at the end of the buffer is valid, one past the end is not.
+Bounds are bytes: align them to the element size of the tensor.
+
+The request keeps the slice until Triton releases it, as it keeps a whole buffer. While a slice
+exists, the `Arc` is not unique: the buffer can neither be written through `Arc::get_mut` nor
+reused as an output through `Arc::try_unwrap`. Cloning a slice clones the `Arc`, not the
+memory, so the same range can be the input of several requests. Slices of host buffers read
+as `[u8]` (`Deref`, `AsRef<[u8]>`); a GPU slice reports its `device_id()`. `Debug` of a buffer
+or a slice shows its size and memory, never its bytes.
+
+```rust ignore
+fn attach_row(inference: &mut InferenceRequest, rows: &Arc<PinnedRamBuffer>, row_bytes: usize) -> Result<(), Error> {
+    inference.append_input_buffer("input", Arc::clone(rows).into_slice(0..row_bytes)?)?;
+    Ok(())
+}
+```
+
+Slices and host buffers can be appended to the same input. A batched recurrent model, for
+example, can keep the state of one row on the GPU and replace another row with a zero state:
+
+```rust ignore
+fn reset_second_row(inference: &mut InferenceRequest, state: &Arc<GpuBuffer>, row_bytes: usize) -> Result<(), Error> {
+    inference.append_input_buffer("state", Arc::clone(state).into_slice(0..row_bytes)?)?;
+    inference.append_input_buffer("state", vec![0; row_bytes])?;
+    Ok(())
+}
+```
+
+This changes the bytes the BLS input reads, not the GPU buffer. It does not remove copies
+inside the model's backend: TensorRT, for example, may still copy inputs into its own bindings
+and outputs into response buffers. Slices are inputs only and cannot be passed to
+`add_requested_output_into`.
 
 ## Inputs of the request
 

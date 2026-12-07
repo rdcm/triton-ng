@@ -7,6 +7,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `BufferSlice<B>`, a checked byte range of a `RamBuffer`, `PinnedRamBuffer` or `GpuBuffer`
+  (the sealed `SliceSource` bound) that shares ownership of the buffer through an `Arc` and is
+  a BLS input without a copy. `RamBufferSlice`, `PinnedRamBufferSlice` and `GpuBufferSlice`
+  are its aliases. Made with `BufferSlice::new(Arc::clone(&buffer), range)` or the sealed
+  `IntoBufferSlice` trait, `Arc::clone(&buffer).into_slice(range)`, from any
+  `RangeBounds<usize>`. Slices and host buffers can be appended to the same BLS input.
+  Slices are `Clone` (sharing the buffer), host slices read as `[u8]` through `Deref` and
+  `AsRef<[u8]>`, GPU slices report `device_id()`.
+- `SliceError`, why a range was refused: `Reversed`, `OutOfBounds`, `StartOverflow`,
+  `EndOverflow`.
+- `Debug` for `RamBuffer`, `PinnedRamBuffer`, `GpuBuffer`, `UninitGpuBuffer` and
+  `BufferSlice`: the size and memory of the buffer, never its bytes.
+
 ## [0.4.0] - 2026-11-16
 
 Targets Triton 25.09 / backend API 1.19 and Rust 1.99. All four public crates use version 0.4.0.

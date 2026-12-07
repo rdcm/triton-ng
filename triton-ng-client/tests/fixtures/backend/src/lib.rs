@@ -10,11 +10,12 @@ use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use triton_ng::{
     ArtifactType, AutoCompleteConfig, Backend, BackendAttributes, BackendConfig, BufferAttributes,
-    Context, CorrelationId, Counter, CounterFamily, CustomBackend, DataType, Error, ErrorCode,
-    ExecutionPolicy, Gauge, GaugeFamily, GpuBuffer, Histogram, HistogramFamily, HostPolicy,
-    InferenceRequest, InferenceResult, InstanceGroupKind, MemoryManager, MemoryType, Model,
-    ModelInstance, Parameter, PinnedRamBuffer, RamBuffer, Request, RequestFlags, Response,
-    ResponseSender, SharedInput, TritonError, UninitGpuBuffer,
+    BufferSlice, Context, CorrelationId, Counter, CounterFamily, CustomBackend, DataType, Error,
+    ErrorCode, ExecutionPolicy, Gauge, GaugeFamily, GpuBuffer, Histogram, HistogramFamily,
+    HostPolicy, InferenceRequest, InferenceResult, InstanceGroupKind, IntoBufferSlice,
+    MemoryManager, MemoryType, Model, ModelInstance, Parameter, PinnedRamBuffer, RamBuffer,
+    Request, RequestFlags, Response, ResponseSender, SharedInput, SliceSource, TritonError,
+    UninitGpuBuffer,
 };
 
 const IMAGE: &str = "Input3";
@@ -53,6 +54,10 @@ enum OutputMemory {
     GpuInput,
     GpuForward,
     WrongSize,
+    RamSlice,
+    PinnedSlice,
+    GpuSlices,
+    GpuSliceWithHost,
 }
 
 impl FromStr for OutputMemory {
@@ -66,6 +71,10 @@ impl FromStr for OutputMemory {
             "gpu_input" => Ok(Self::GpuInput),
             "gpu_forward" => Ok(Self::GpuForward),
             "wrong_size" => Ok(Self::WrongSize),
+            "ram_slice" => Ok(Self::RamSlice),
+            "pinned_slice" => Ok(Self::PinnedSlice),
+            "gpu_slices" => Ok(Self::GpuSlices),
+            "gpu_slice_with_host" => Ok(Self::GpuSliceWithHost),
             other => Err(format!("unknown memory '{other}'").into()),
         }
     }
