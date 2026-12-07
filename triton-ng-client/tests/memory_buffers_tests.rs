@@ -124,3 +124,44 @@ async fn custom_backend_fails_output_into_buffer_of_wrong_size() -> Result<()> {
     assert_eq!(actual, expected);
     Ok(())
 }
+
+#[tokio::test]
+async fn custom_backend_reads_a_bls_input_from_a_ram_buffer_slice() -> Result<()> {
+    let sut = Sut::new("fixture_memory_buffers", &[]).await?;
+    let expected = sut.infer_digit().await?;
+
+    let actual = sut.infer_digit_from_slices("ram_slice").await?;
+    assert_eq!(actual, expected);
+    Ok(())
+}
+
+#[tokio::test]
+async fn custom_backend_reads_a_bls_input_from_a_pinned_buffer_slice() -> Result<()> {
+    let sut = Sut::new("fixture_memory_buffers", &[]).await?;
+    let expected = sut.infer_digit().await?;
+
+    let actual = sut.infer_digit_from_slices("pinned_slice").await?;
+    assert_eq!(actual, expected);
+    Ok(())
+}
+
+#[tokio::test]
+async fn custom_backend_composes_a_bls_input_from_reordered_gpu_buffer_slices() -> Result<()> {
+    let sut = Sut::new("fixture_memory_buffers", &[]).await?;
+    let expected = sut.infer_digit().await?;
+
+    let actual = sut.infer_digit_from_slices("gpu_slices").await?;
+    assert_eq!(actual, expected);
+    Ok(())
+}
+
+#[tokio::test]
+async fn custom_backend_composes_a_bls_input_from_a_gpu_buffer_slice_and_host_bytes() -> Result<()>
+{
+    let sut = Sut::new("fixture_memory_buffers", &[]).await?;
+    let expected = sut.infer_digit().await?;
+
+    let actual = sut.infer_digit_from_slices("gpu_slice_with_host").await?;
+    assert_eq!(actual, expected);
+    Ok(())
+}
