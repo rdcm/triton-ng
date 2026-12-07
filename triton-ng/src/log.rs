@@ -90,8 +90,10 @@ pub fn verbose(message: &str) {
 /// changes the level of a running server, so ask per request instead of caching the answer in the
 /// state of the model.
 ///
-/// The other levels are on unless the hosting server turns them off when it embeds Triton, so
-/// they need no predicate.
+/// The other levels are on by default and can be switched off the same way (`--log-info`,
+/// `--log-warning`, `--log-error`, or `log_info`, `log_warning` and `log_error` of
+/// `POST /v2/logging`). The logging functions skip a message at a level that is off, so only a
+/// message that is expensive to build needs this predicate.
 ///
 /// # Examples
 ///
