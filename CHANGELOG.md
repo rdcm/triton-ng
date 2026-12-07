@@ -12,8 +12,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Generic `BufferSlice<B>` with a sealed `SliceSource` bound for checked, allocation-retaining
   CPU, pinned CPU and GPU BLS input ranges. Supports all standard range bounds, checked
   bound arithmetic, byte lengths, read-only host access and GPU device IDs.
-  `RamBuffer::slice`, `PinnedRamBuffer::slice` and `GpuBuffer::slice` remain convenience
-  wrappers, including mixed host/GPU input composition without CUDA calls.
+  `RamBuffer::slice`, `PinnedRamBuffer::slice` and `GpuBuffer::slice` create a slice from an
+  `Arc` of the buffer. Slices and host buffers can be appended to the same BLS input without
+  a copy.
 
 ## [0.4.0] - 2026-11-16
 

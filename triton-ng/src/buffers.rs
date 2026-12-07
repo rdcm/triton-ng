@@ -136,6 +136,33 @@ impl<B: SliceSource> crate::Sealed for BufferSlice<B> {
 
 impl<B: SliceSource> crate::InputBuffer for BufferSlice<B> {}
 
+impl<B: SliceSource + Deref<Target = [u8]>> Deref for BufferSlice<B> {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        let bytes: &[u8] = &self.buffer;
+        // `new` checked the range against the allocation, so the fallback is unreachable.
+        self.offset
+            .checked_add(self.len)
+            .and_then(|end| bytes.get(self.offset..end))
+            .unwrap_or(&[])
+    }
+}
+
+impl BufferSlice<GpuBuffer> {
+    /// Returns the source allocation's GPU ID without accessing its contents.
+    ///
+    /// # Examples
+    ///
+    /// ```ignore
+    /// let row = state.slice(..row_bytes)?;
+    /// let device = row.device_id();
+    /// ```
+    pub fn device_id(&self) -> i32 {
+        self.buffer.device_id()
+    }
+}
+
 /// A checked byte range sharing ownership of a [`RamBuffer`] allocation.
 ///
 /// # Examples
@@ -168,7 +195,10 @@ impl RamBuffer {
     /// let buffer = Arc::new(ctx.memory().ram(16)?);
     /// inference.append_input_buffer("input", buffer.slice(4..12)?)?;
     /// ```
-    pub fn slice(self: &Arc<Self>, range: impl RangeBounds<usize>) -> Result<RamBufferSlice, Error> {
+    pub fn slice(
+        self: &Arc<Self>,
+        range: impl RangeBounds<usize>,
+    ) -> Result<RamBufferSlice, Error> {
         BufferSlice::new(Arc::clone(self), range)
     }
 }
@@ -245,40 +275,11 @@ impl GpuBuffer {
     /// let buffer = Arc::new(result.take_gpu("state_next")?);
     /// inference.append_input_buffer("input", buffer.slice(4..12)?)?;
     /// ```
-    pub fn slice(self: &Arc<Self>, range: impl RangeBounds<usize>) -> Result<GpuBufferSlice, Error> {
+    pub fn slice(
+        self: &Arc<Self>,
+        range: impl RangeBounds<usize>,
+    ) -> Result<GpuBufferSlice, Error> {
         BufferSlice::new(Arc::clone(self), range)
-    }
-}
-
-impl<B: SliceSource + Deref<Target = [u8]>> Deref for BufferSlice<B> {
-    type Target = [u8];
-
-    fn deref(&self) -> &[u8] {
-        if self.len == 0 {
-            return &[];
-        }
-        // SAFETY: construction checked this range against the initialized host
-        // allocation. The retained Arc keeps it alive and prevents mutable access.
-        unsafe {
-            std::slice::from_raw_parts(
-                self.buffer.deref().as_ptr().wrapping_add(self.offset),
-                self.len,
-            )
-        }
-    }
-}
-
-impl BufferSlice<GpuBuffer> {
-    /// Returns the source allocation's GPU ID without accessing its contents.
-    ///
-    /// # Examples
-    ///
-    /// ```ignore
-    /// let row = state.slice(..row_bytes)?;
-    /// let device = row.device_id();
-    /// ```
-    pub fn device_id(&self) -> i32 {
-        self.buffer.device_id()
     }
 }
 
@@ -358,7 +359,7 @@ impl UninitGpuBuffer {
 #[cfg(test)]
 mod tests {
     use super::{BufferSlice, GpuBuffer, PinnedRamBuffer, RamBuffer, SliceSource};
-    use crate::{CPU, CPU_PINNED, GPU, Error, MemoryManager, Sealed};
+    use crate::{CPU, CPU_PINNED, Error, GPU, MemoryManager, Sealed};
     use std::ops::{Bound, Deref, RangeBounds};
     use std::sync::Arc;
 
