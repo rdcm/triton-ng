@@ -12,9 +12,10 @@ use triton_ng::{
     ArtifactType, AutoCompleteConfig, Backend, BackendAttributes, BackendConfig, BufferAttributes,
     BufferSlice, Context, CorrelationId, Counter, CounterFamily, CustomBackend, DataType, Error,
     ErrorCode, ExecutionPolicy, Gauge, GaugeFamily, GpuBuffer, Histogram, HistogramFamily,
-    HostPolicy, InferenceRequest, InferenceResult, InstanceGroupKind, MemoryManager, MemoryType,
-    Model, ModelInstance, Parameter, PinnedRamBuffer, RamBuffer, Request, RequestFlags, Response,
-    ResponseSender, SharedInput, SliceSource, TritonError, UninitGpuBuffer,
+    HostPolicy, InferenceRequest, InferenceResult, InstanceGroupKind, IntoBufferSlice,
+    MemoryManager, MemoryType, Model, ModelInstance, Parameter, PinnedRamBuffer, RamBuffer,
+    Request, RequestFlags, Response, ResponseSender, SharedInput, SliceSource, TritonError,
+    UninitGpuBuffer,
 };
 
 const IMAGE: &str = "Input3";

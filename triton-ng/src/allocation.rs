@@ -1,6 +1,7 @@
 use crate::memory_manager::{MemoryManager, SysMemoryType};
-use crate::{Error, RawBuffer};
+use crate::{Error, MemoryType, RawBuffer};
 use std::ffi::c_void;
+use std::fmt;
 use std::ptr;
 
 /// Memory from [`MemoryManager`].
@@ -92,6 +93,20 @@ impl Drop for Allocation {
 }
 
 impl Allocation {
+    /// Writes the size and memory of the allocation, not its bytes: GPU memory
+    /// cannot be read on the CPU.
+    pub(crate) fn debug(&self, name: &str, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut fields = f.debug_struct(name);
+        fields.field("len", &self.len);
+        match MemoryType::from_sys(self.memory_type, self.memory_type_id) {
+            Ok(memory) => fields.field("memory", &memory),
+            Err(_) => fields
+                .field("memory_type", &self.memory_type)
+                .field("memory_type_id", &self.memory_type_id),
+        };
+        fields.finish()
+    }
+
     pub(crate) fn raw(&self) -> RawBuffer {
         RawBuffer {
             ptr: self.ptr,

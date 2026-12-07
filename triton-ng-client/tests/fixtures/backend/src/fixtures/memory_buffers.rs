@@ -102,20 +102,26 @@ pub(super) async fn digit_with_buffers(
         OutputMemory::RamSlice => {
             let mut padded = ctx.memory().ram(image.len() + 2 * SLICE_PADDING)?;
             pad_image(&mut padded, &image)?;
-            let slice = Arc::new(padded).slice(SLICE_PADDING..SLICE_PADDING + image.len())?;
+            let slice = Arc::new(padded).into_slice(SLICE_PADDING..SLICE_PADDING + image.len())?;
             digit_of_sliced_image(ctx, state, image, slice).await
         }
         OutputMemory::PinnedSlice => {
             let mut padded = ctx.memory().pinned(image.len() + 2 * SLICE_PADDING)?;
             pad_image(&mut padded, &image)?;
-            let slice = Arc::new(padded).slice(SLICE_PADDING..SLICE_PADDING + image.len())?;
+            let slice = Arc::new(padded).into_slice(SLICE_PADDING..SLICE_PADDING + image.len())?;
             digit_of_sliced_image(ctx, state, image, slice).await
         }
         OutputMemory::GpuSlices => {
             let logits = gpu_logits(ctx, inference).await?;
             let mut identity = identity_request(ctx, state)?;
-            identity.append_input_buffer(IDENTITY_INPUT, logits.slice(HALF_LOGITS..)?)?;
-            identity.append_input_buffer(IDENTITY_INPUT, logits.slice(..HALF_LOGITS)?)?;
+            identity.append_input_buffer(
+                IDENTITY_INPUT,
+                Arc::clone(&logits).into_slice(HALF_LOGITS..)?,
+            )?;
+            identity.append_input_buffer(
+                IDENTITY_INPUT,
+                Arc::clone(&logits).into_slice(..HALF_LOGITS)?,
+            )?;
             drop(logits);
             digit_if_identity_matches(ctx, state, identity, image, |host| {
                 let (first, second) = host.split_at_checked(HALF_LOGITS)?;
@@ -126,7 +132,10 @@ pub(super) async fn digit_with_buffers(
         OutputMemory::GpuSliceWithHost => {
             let logits = gpu_logits(ctx, inference).await?;
             let mut identity = identity_request(ctx, state)?;
-            identity.append_input_buffer(IDENTITY_INPUT, logits.slice(..HALF_LOGITS)?)?;
+            identity.append_input_buffer(
+                IDENTITY_INPUT,
+                Arc::clone(&logits).into_slice(..HALF_LOGITS)?,
+            )?;
             identity.append_input_buffer(IDENTITY_INPUT, vec![0; LOGITS_BYTES - HALF_LOGITS])?;
             drop(logits);
             digit_if_identity_matches(ctx, state, identity, image, |host| {
