@@ -7,20 +7,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-08
+
+Targets Triton 25.09 / backend API 1.19 and Rust 1.99. All four public crates use version 0.4.1.
+Adds API without changing existing signatures.
+
 ### Added
 
-- `BufferSlice<B>`, a checked byte range of a `RamBuffer`, `PinnedRamBuffer` or `GpuBuffer`
-  (the sealed `SliceSource` bound) that shares ownership of the buffer through an `Arc` and is
-  a BLS input without a copy. `RamBufferSlice`, `PinnedRamBufferSlice` and `GpuBufferSlice`
-  are its aliases. Made with `BufferSlice::new(Arc::clone(&buffer), range)` or the sealed
-  `IntoBufferSlice` trait, `Arc::clone(&buffer).into_slice(range)`, from any
-  `RangeBounds<usize>`. Slices and host buffers can be appended to the same BLS input.
-  Slices are `Clone` (sharing the buffer), host slices read as `[u8]` through `Deref` and
-  `AsRef<[u8]>`, GPU slices report `device_id()`.
-- `SliceError`, why a range was refused: `Reversed`, `OutOfBounds`, `StartOverflow`,
-  `EndOverflow`.
+- Byte ranges of buffers as BLS inputs without a copy (#53). `BufferSlice<B>` is a checked
+  range of a `RamBuffer`, `PinnedRamBuffer` or `GpuBuffer` (the sealed `SliceSource` bound)
+  that shares ownership of the buffer through an `Arc`; `RamBufferSlice`,
+  `PinnedRamBufferSlice` and `GpuBufferSlice` are its aliases. Made with
+  `BufferSlice::new(Arc::clone(&buffer), range)` or the sealed `IntoBufferSlice` trait,
+  `Arc::clone(&buffer).into_slice(range)`, from any `RangeBounds<usize>`. Slices and host
+  buffers can be appended to the same BLS input. Slices are `Clone` (sharing the buffer),
+  host slices read as `[u8]` through `Deref` and `AsRef<[u8]>`, GPU slices report
+  `device_id()`. A refused range is a `SliceError`: `Reversed`, `OutOfBounds`,
+  `StartOverflow` or `EndOverflow`.
 - `Debug` for `RamBuffer`, `PinnedRamBuffer`, `GpuBuffer`, `UninitGpuBuffer` and
-  `BufferSlice`: the size and memory of the buffer, never its bytes.
+  `BufferSlice`: the size and memory of the buffer, never its bytes (#53).
+- `Trace::context`, the trace context Triton keeps for a request: the W3C `traceparent` and
+  `tracestate` in `mode=opentelemetry`, the reported activities in `mode=triton`, `None`
+  when the request is not traced (#48).
+- `log::verbose_enabled`, whether Triton logs verbose messages right now, to skip building
+  an expensive message (#50).
+
+### Changed
+
+- Log lines carry the file and line of the call site instead of the fixed `triton-ng`
+  label, and a message at a level Triton has switched off is skipped before it is
+  converted (#50).
 
 ## [0.4.0] - 2026-11-16
 
@@ -290,7 +306,8 @@ Fixed before the first release; the bugs affected backends that depended on the 
 - An empty output crashed Triton's HTTP frontend because it never got a buffer. Every created
   output now gets one, empty ones included.
 
-[Unreleased]: https://github.com/rdcm/triton-ng/compare/0.4.0...HEAD
+[Unreleased]: https://github.com/rdcm/triton-ng/compare/0.4.1...HEAD
+[0.4.1]: https://github.com/rdcm/triton-ng/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/rdcm/triton-ng/compare/0.3.1...0.4.0
 [0.3.1]: https://github.com/rdcm/triton-ng/compare/0.3.0...0.3.1
 [0.3.0]: https://github.com/rdcm/triton-ng/compare/0.2.0...0.3.0

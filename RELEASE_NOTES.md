@@ -1,47 +1,33 @@
-# triton-ng 0.4.0
+# triton-ng 0.4.1
 
-This release expands the backend API and refreshes the documentation and examples.
-All four crates are versioned **0.4.0**, targeting **Triton 25.09 / backend API 1.19**
-and **Rust 1.99**.
+This release adds zero-copy buffer slices for BLS inputs, access to the trace context of a
+request, and logging with the call site. All four crates are versioned **0.4.1**, targeting
+**Triton 25.09 / backend API 1.19** and **Rust 1.99**. Existing code compiles unchanged.
 
-## New since 0.3.1
+## New since 0.4.0
 
-- **Custom batching:** `BatchStrategy`, `#[triton_ng::batch_strategy]`, and read-only
-  `RequestView` access to queued requests.
-- **Sequence state:** configuration, validated state updates, and buffer attributes.
-- **Observability:** model and instance memory reports, custom trace activities, and
-  opt-in per-response statistics for unary, streaming, and error responses.
-- **Backend and instance APIs:** profiles, secondary devices, passive status, host-policy
-  settings, artifacts, shared state, and execution policy.
-- **Host-policy inputs and BLS:** read policy-specific input data, append copied or shared
-  buffers, and remove inputs or requested outputs.
-- **Compatibility checks:** validate the backend API version during initialization.
-
-## Documentation and examples
-
-The README and guides introduce features progressively, with compile-checked Rust snippets,
-a python_backend comparison, and a coverage reference for all 276 C API functions in the
-r25.09 backend/server headers.
-
-Minimal backend and by-key batching examples live in `examples/`. Test scenarios have moved
-to dedicated fixtures, with integration tests isolated for parallel execution.
+- **Buffer slices:** `BufferSlice` passes a byte range of a `RamBuffer`, `PinnedRamBuffer` or
+  `GpuBuffer` to a BLS request without a copy, keeping the buffer alive through an `Arc`.
+  Slices and host buffers can be appended to the same input, for example to keep one row of
+  a GPU state and reset another. Ranges are checked and refused with a typed `SliceError`.
+- **Trace context:** `Trace::context` returns the context Triton keeps for a request, so a
+  backend can continue the OpenTelemetry trace of the client in its own spans.
+- **Logging:** log lines carry the file and line of the call site, messages at a level that
+  is off are skipped early, and `log::verbose_enabled` tells whether an expensive verbose
+  message is worth building.
+- **Debugging:** `RamBuffer`, `PinnedRamBuffer`, `GpuBuffer`, `UninitGpuBuffer` and
+  `BufferSlice` implement `Debug`, showing size and memory but never the bytes.
 
 ## Upgrading
 
-Update the triton-ng crates you use to `0.4.0` together. Rust and Triton requirements remain
-unchanged. `Input` now has an owner parameter, `Input<'a, P = Request>`; existing `Input<'a>`
-annotations keep their default owner. Inputs from `RequestView` cannot be shared into BLS.
-
-## Known limitation
-
-Triton r25.09 can unload a batching strategy library while scheduler callbacks are active.
-Stop producers and drain requests before unloading it. Fully concurrent library unload
-requires a Triton core fix; SDK state protection does not protect the library mapping.
+Update the triton-ng crates you use to `0.4.1` together. Rust and Triton requirements remain
+unchanged. Log lines of a backend no longer carry the fixed `triton-ng` label but the file and
+line they come from: update log filters that match that label. Backends that import
+`triton_ng::*` now also import `BufferSlice`, `IntoBufferSlice` and `SliceError`.
 
 ## Thanks
 
-Special thanks to [@heliar-k](https://github.com/heliar-k) for custom batching, sequence state,
-tracing, response statistics, many other backend API additions, and the detailed API coverage
-review that helped shape this release.
+Thanks to [@NuageImprudent](https://github.com/NuageImprudent) for buffer slices (#53), and to
+[@heliar-k](https://github.com/heliar-k) for the trace context (#48) and call-site logging (#50).
 
-[Full changelog](https://github.com/rdcm/triton-ng/compare/0.3.1...0.4.0)
+[Full changelog](https://github.com/rdcm/triton-ng/compare/0.4.0...0.4.1)

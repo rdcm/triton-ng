@@ -8,7 +8,7 @@ Backends run as shared libraries inside Triton. The project also includes an asy
 for calling a running Triton server.
 
 Targets **Triton 25.09 / backend API 1.19** and **Rust 1.99**. The API checks compatibility at
-backend startup. The examples below describe the **0.4.0 API**. See
+backend startup. The examples below describe the **0.4.1 API**. See
 [CHANGELOG](https://github.com/rdcm/triton-ng/blob/main/CHANGELOG.md) for release boundaries.
 
 | Crate | Description |
@@ -25,7 +25,7 @@ backend startup. The examples below describe the **0.4.0 API**. See
 crate-type = ["cdylib"]
 
 [dependencies]
-triton-ng = "0.4.0"
+triton-ng = "0.4.1"
 ```
 
 Implement one hook to call another model and return its output. This complete backend is also
