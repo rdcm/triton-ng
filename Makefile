@@ -48,6 +48,10 @@ update-submodules:
 	git submodule update --remote
 	cp deps/triton-core/include/triton/core/tritonbackend.h deps/triton-core/include/triton/core/tritonserver.h triton-ng-sys/include/triton/core/
 
+# Update Cargo.lock to the latest versions the manifests allow, replacing yanked ones.
+update-deps:
+	cargo update
+
 # Regenerate the gRPC client from protobuf definitions; requires protoc.
 gen-grpc-client:
 	cargo run -p gen-grpc-client

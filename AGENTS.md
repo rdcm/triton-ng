@@ -28,6 +28,7 @@ added to the `Makefile` only after it is agreed.
 | `make docker-env-up` / `docker-env-down` / `docker-env-clean` | local Triton with the example backend |
 | `make docker-logs` | logs of the local Triton |
 | `make update-submodules` | updates `deps/` to the branches in `.gitmodules` and copies the Triton headers into `triton-ng-sys/include` |
+| `make update-deps` | `cargo update`: updates `Cargo.lock` to the latest versions the manifests allow, replacing yanked ones |
 | `make gen-grpc-client` | regenerates the gRPC client in `triton-ng-client/src/generated` from `proto/` |
 | `make publish-check` | packages and verifies workspace crates without publishing |
 | `make publish` | publishes workspace crates to crates.io in dependency order |
