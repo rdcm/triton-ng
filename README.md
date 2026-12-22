@@ -139,7 +139,10 @@ fn send_tokens(request: Request) -> Result<(), Error> {
 ```
 
 Call a streaming model from another backend with `Server::infer_stream`, or from an
-application with `TritonClient::infer_stream`. See [streaming and cancellation](https://github.com/rdcm/triton-ng/blob/main/docs/streaming.md)
+application with `TritonClient::infer_stream`. To send multiple requests over one bidirectional
+RPC, use `TritonClient::open_infer_stream`: a cloneable sender with a bounded queue and an independent
+receiver, input half-close, RPC cancellation and an optional whole-RPC deadline.
+See [streaming and cancellation](https://github.com/rdcm/triton-ng/blob/main/docs/streaming.md)
 for complete examples.
 
 ## Metrics and response statistics

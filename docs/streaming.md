@@ -219,13 +219,96 @@ async fn read_digits(client: &TritonClient, images: InferInput) -> Result<(), Er
 - The timeout of `InferOptions` limits the whole stream.
 - Dropping the stream cancels the gRPC call, and Triton cancels the request.
 
+### Bidirectional client RPC
+
+`TritonClient::open_infer_stream` returns independent sending and receiving sides of one
+`ModelStreamInfer` RPC. New requests can be sent after earlier responses arrive. Existing
+`infer_stream` still sends one request per RPC and retains its behavior.
+
+```rust
+use triton_ng_client::{
+    InferInput, InferOptions, InferStreamOptions, InferStreamResponse, Parameter, TritonClient,
+};
+
+async fn bidirectional_digits(
+    client: &TritonClient,
+    images: Vec<InferInput>,
+) -> std::result::Result<(), triton_ng_client::Error> {
+    let (sender, mut receiver) = client.open_infer_stream(InferStreamOptions {
+        queue_capacity: 8,
+        timeout: Some(std::time::Duration::from_secs(60)),
+    })?;
+    let send = async move {
+        for (index, image) in images.into_iter().enumerate() {
+            let options = InferOptions {
+                id: Some(index.to_string()),
+                parameters: std::collections::HashMap::from([(
+                    "triton_enable_empty_final_response".to_string(), Parameter::Bool(true),
+                )]),
+                ..Default::default()
+            };
+            sender.send("mnist_stream", None, [image], ["DIGIT"], options).await?;
+        }
+        sender.close();
+        Ok::<_, triton_ng_client::Error>(())
+    };
+    let read = async move {
+        while let Some(item) = receiver.next().await {
+            match item? {
+                InferStreamResponse::Response(response) => {
+                    println!("{}: {:?}", response.id, response.outputs);
+                    if response.parameters.get("triton_final_response") == Some(&Parameter::Bool(true)) {
+                        println!("request {} finished", response.id);
+                    }
+                }
+                InferStreamResponse::RequestError { id, message } => {
+                    eprintln!("request {id:?}: {message}");
+                }
+            }
+        }
+        Ok::<_, triton_ng_client::Error>(())
+    };
+    futures::future::try_join(send, read).await?;
+    Ok(())
+}
+```
+
+- Opening starts a Tokio task and returns immediately. Connection and RPC failures arrive through
+  the receiver. This allows sending the first request before Triton returns response headers.
+- `send` waits for room in the bounded local queue. Success means queued, not accepted or finished
+  by Triton. Capacity counts requests, not bytes or server in-flight requests. Requests waiting in
+  callers' futures also remain owned by those callers. The receive queue holds one response; slow
+  readers propagate backpressure to the transport. Triton itself may still buffer responses.
+- Sender clones share the RPC. `close` closes input for every clone, wakes blocked sends with
+  `Error::StreamClosed`, drains queued requests, and leaves responses readable. Dropping only one
+  clone does not close input; dropping the last sender drains and half-closes it automatically.
+- `cancel` on either side cancels the entire RPC and discards unsent requests, including those from
+  other sender clones. Dropping the receiver also cancels it. Buffered responses may be followed by
+  one terminal `Error::Grpc` with code CANCELLED. Cancellation requests server work to stop; work
+  already running and application-owned sequence state still require backend handling and cleanup.
+- `InferStreamOptions.timeout` limits the whole RPC, including opening and reading after the first
+  response. `InferOptions.timeout` in `send` is rejected with `Error::InvalidArgument`; it is not
+  silently ignored. Triton's separate per-request queue timeout can be passed as a request parameter.
+- Each `next` returns a response, a request error, or a terminal outer error. Request errors preserve
+  the request ID if Triton supplies it and do not themselves terminate the RPC. gRPC, deadline and
+  decoding failures are terminal; the next read returns `None`. When the server closes the RPC on an
+  inference error (for example with the `triton_grpc_error` header), it is a terminal gRPC error.
+- To observe decoupled request completion, set request parameter
+  `triton_enable_empty_final_response=true`. Empty responses without tensors remain visible, as does
+  response parameter `triton_final_response`. A final inference response, `sequence_end`, input
+  half-close and RPC completion are different events. `next() == None` ends the whole RPC.
+- IDs, uniqueness among active requests, sequence parameters, response dispatch, limits on server
+  in-flight requests, sequence cleanup and reconnect policy belong to the application. This API
+  does not retry, reconnect or recover model state. Concurrent senders are ordered by enqueueing;
+  callers must serialize chunks of a stateful sequence in their intended order.
+
 ## Limitations
 
 - No error responses without the final flag.
 - No backpressure: an `InferenceStream` keeps every response that is not read yet.
 - No outputs into buffers in a BLS stream.
-- Decoupled models are reachable only over gRPC `ModelStreamInfer` and BLS; `triton-ng-client`
-  sends one request per gRPC call.
+- Decoupled models are reachable only over gRPC `ModelStreamInfer` and BLS. The client supports
+  one request per RPC with `infer_stream` and multiple requests per RPC with `open_infer_stream`.
 - No response cache for decoupled models (a limitation of Triton).
 - A cancellation may be seen one check later (a data race in core).
 - A streaming batch keeps its instance busy until all its streams end.
