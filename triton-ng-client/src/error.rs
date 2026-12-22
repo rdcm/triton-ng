@@ -1,6 +1,14 @@
 /// Everything a call of the client can fail with.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// A bidirectional stream option or send argument is invalid.
+    #[error("invalid argument: {0}")]
+    InvalidArgument(String),
+
+    /// The bidirectional RPC no longer accepts requests.
+    #[error("inference stream input is closed")]
+    StreamClosed,
+
     /// The URL of [`crate::TritonClientConfig`] cannot be parsed.
     #[error("invalid URL: {0}")]
     InvalidUrl(String),

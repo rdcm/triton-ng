@@ -12,8 +12,11 @@ categories = { workspace = true }
 description = "Async gRPC client for NVIDIA Triton Inference Server."
 
 [dependencies]
+futures = { workspace = true }
+futures-core = { workspace = true }
 prost = { workspace = true }
 thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
 tonic = { workspace = true }
 tonic-prost = { workspace = true }
 

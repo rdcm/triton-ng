@@ -7,6 +7,7 @@
 
 mod client;
 mod datatype;
+mod duplex;
 mod error;
 #[rustfmt::skip]
 mod generated;
@@ -15,6 +16,7 @@ mod types;
 
 pub use client::{InferStream, TritonClient, TritonClientConfig};
 pub use datatype::Datatype;
+pub use duplex::{InferStreamOptions, InferStreamReceiver, InferStreamResponse, InferStreamSender};
 pub use error::{Error, Result};
 pub use infer::{
     InferInput, InferOptions, InferOutput, InferResponse, InputData, OutputData, Parameter,

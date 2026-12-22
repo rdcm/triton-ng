@@ -1393,6 +1393,8 @@ name = "triton-ng-client"
 version = "0.4.0"
 dependencies = [
  "anyhow",
+ "futures",
+ "futures-core",
  "libc",
  "prost",
  "serde",

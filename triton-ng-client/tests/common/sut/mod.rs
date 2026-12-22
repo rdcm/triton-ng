@@ -1,3 +1,6 @@
+#[path = "duplex.rs"]
+mod duplex;
+
 #[path = "statistics.rs"]
 mod statistics;
 

@@ -77,7 +77,7 @@ fn ver(v: Option<&str>) -> String {
 }
 
 /// The gRPC request of an inference, see [`TritonClient::infer`].
-fn infer_request(
+pub(crate) fn infer_request(
     model: &str,
     version: Option<&str>,
     inputs: impl IntoIterator<Item = InferInput>,
@@ -152,7 +152,7 @@ impl InferStream {
     }
 }
 
-fn apply_timeout<T>(mut req: Request<T>, timeout: Option<Duration>) -> Request<T> {
+pub(crate) fn apply_timeout<T>(mut req: Request<T>, timeout: Option<Duration>) -> Request<T> {
     if let Some(d) = timeout {
         req.set_timeout(d);
     }
@@ -170,6 +170,10 @@ pub struct TritonClient {
 }
 
 impl TritonClient {
+    pub(crate) fn grpc_client(&self) -> GrpcInferenceServiceClient<Channel> {
+        self.client.clone()
+    }
+
     /// Connects to the Triton server. Returns an error if the server is unreachable.
     pub async fn new(config: TritonClientConfig) -> Result<Self> {
         let mut endpoint = Channel::from_shared(config.url.clone())
